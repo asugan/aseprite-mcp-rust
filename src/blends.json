@@ -1,0 +1,21 @@
+{
+  "normal": "BlendMode.NORMAL",
+  "darken": "BlendMode.DARKEN",
+  "multiply": "BlendMode.MULTIPLY",
+  "color_burn": "BlendMode.COLOR_BURN",
+  "lighten": "BlendMode.LIGHTEN",
+  "screen": "BlendMode.SCREEN",
+  "color_dodge": "BlendMode.COLOR_DODGE",
+  "addition": "BlendMode.ADDITION",
+  "overlay": "BlendMode.OVERLAY",
+  "soft_light": "BlendMode.SOFT_LIGHT",
+  "hard_light": "BlendMode.HARD_LIGHT",
+  "difference": "BlendMode.DIFFERENCE",
+  "exclusion": "BlendMode.EXCLUSION",
+  "subtract": "BlendMode.SUBTRACT",
+  "divide": "BlendMode.DIVIDE",
+  "hue": "BlendMode.HSL_HUE",
+  "saturation": "BlendMode.HSL_SATURATION",
+  "color": "BlendMode.HSL_COLOR",
+  "luminosity": "BlendMode.HSL_LUMINOSITY"
+}
