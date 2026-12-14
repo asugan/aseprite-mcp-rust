@@ -170,7 +170,7 @@ fn map(im: &mut RgbaImage, palette: &[Color]) -> Result<()> {
     );
     im.par_chunks_mut(4 * 8192).for_each(|chunk| {
         let mut lookup = HashMap::new();
-        for px in chunk.chunks_exact_mut(4) {
+        for px in chunk.as_chunks_mut::<4>().0 {
             let key = [px[0], px[1], px[2]];
             let c = lookup.entry(key).or_insert_with(|| {
                 palette
