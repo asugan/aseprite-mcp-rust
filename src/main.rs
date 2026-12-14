@@ -9,6 +9,7 @@ use std::{
 };
 
 mod analysis;
+mod cli;
 mod core;
 mod drawing;
 mod export;
@@ -272,8 +273,21 @@ impl ServerHandler for Server {
             .into())
     }
 }
+fn main() -> Result<std::process::ExitCode> {
+    if let Some(code) = cli::run(std::env::args_os().skip(1)) {
+        return Ok(code);
+    }
+    if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        eprintln!(
+            "aseprite-mcp-rust {}: waiting for an MCP client on stdin. Run with --help for usage or --check to test the setup.",
+            cli::VERSION
+        );
+    }
+    serve()?;
+    Ok(std::process::ExitCode::SUCCESS)
+}
 #[tokio::main(worker_threads = 2)]
-async fn main() -> Result<()> {
+async fn serve() -> Result<()> {
     Server::default()
         .serve(rmcp::transport::stdio())
         .await?

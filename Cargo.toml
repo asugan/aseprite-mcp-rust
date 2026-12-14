@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "Aseprite pixel art tools over MCP stdio"
+rust-version = "1.89"
+repository = "https://github.com/asugan/aseprite-mcp-rust"
+readme = "README.md"
+keywords = ["aseprite", "mcp", "pixel-art", "sprite"]
+categories = ["command-line-utilities", "graphics"]
 
 [dependencies]
 anyhow = "1"
@@ -25,3 +30,10 @@ tiny_http = "0.12"
 
 [profile.dev]
 debug = 0
+
+# Release archives use this slower, smaller build. Local `--release` builds stay fast.
+[profile.dist]
+inherits = "release"
+codegen-units = 1
+lto = true
+strip = true

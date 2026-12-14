@@ -47,16 +47,19 @@ fn valid_id(s: &str) -> bool {
         && s.bytes()
             .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
-fn snapshot(n: &str, a: &V) -> Result<V> {
-    let file = a.s("filename");
-    let p = Path::new(file);
-    let root = match std::env::var_os("ASEPRITE_SNAPSHOT_DIR") {
+pub fn snapshot_root() -> Result<PathBuf> {
+    Ok(match std::env::var_os("ASEPRITE_SNAPSHOT_DIR") {
         Some(s) => PathBuf::from(s),
         None => std::env::home_dir()
             .context("Home directory not found")?
-            .join(".aseprite-mcp/snapshots"),
-    }
-    .join(format!(
+            .join(".aseprite-mcp")
+            .join("snapshots"),
+    })
+}
+fn snapshot(n: &str, a: &V) -> Result<V> {
+    let file = a.s("filename");
+    let p = Path::new(file);
+    let root = snapshot_root()?.join(format!(
         "{:x}",
         Sha256::digest(core::key(file)?.as_os_str().as_encoded_bytes())
     ));

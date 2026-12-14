@@ -2,8 +2,11 @@ use serde_json::{Value, json};
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
-    process::{Child, Command, Stdio},
+    path::{Path, PathBuf},
+    process::{Child, Command, Output, Stdio},
 };
+
+const SERVER: &str = env!("CARGO_BIN_EXE_aseprite-mcp-rust");
 
 struct Client {
     child: Child,
@@ -12,7 +15,7 @@ struct Client {
 }
 impl Client {
     fn start(vars: &[(&str, &str)]) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_aseprite-mcp-rust"));
+        let mut command = Command::new(SERVER);
         for (k, v) in vars {
             command.env(k, v);
         }
@@ -120,19 +123,30 @@ fn bitmap_override_metrics_and_native_palette() {
     assert_eq!(colors, "[\"#FF0000\"]");
 }
 
-#[cfg(unix)]
-fn executable(dir: &std::path::Path, body: &str) -> std::path::PathBuf {
-    use std::os::unix::fs::PermissionsExt;
+/// Writes a stand-in for Aseprite: a shell script on Unix, a batch file on Windows.
+fn fake_aseprite(dir: &Path, unix: &str, windows: &str) -> PathBuf {
+    if cfg!(windows) {
+        let path = dir.join("test-aseprite.cmd");
+        fs::write(&path, format!("@echo off\r\n{windows}\r\n")).unwrap();
+        return path;
+    }
     let path = dir.join("test-aseprite");
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(&path, format!("#!/bin/sh\n{unix}\n")).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    }
     path
 }
 #[cfg(unix)]
+fn executable(dir: &Path, body: &str) -> PathBuf {
+    fake_aseprite(dir, body, "")
+}
 #[test]
 fn timeout_and_stderr_do_not_break_stdio() {
     let tmp = tempfile::tempdir().unwrap();
-    let exe = executable(tmp.path(), "exec sleep 30");
+    let exe = fake_aseprite(tmp.path(), "exec sleep 30", "ping -n 10 127.0.0.1 > nul");
     let mut client = Client::start(&[
         ("ASEPRITE_PATH", exe.to_str().unwrap()),
         ("ASEPRITE_TIMEOUT_SECONDS", "0.15"),
@@ -142,14 +156,93 @@ fn timeout_and_stderr_do_not_break_stdio() {
     assert_eq!(result["isError"], true);
     assert!(result.to_string().contains("did not finish"));
     assert!(start.elapsed().as_secs() < 5);
-    executable(tmp.path(), "echo 'broken' >&2; exit 2");
+    fake_aseprite(
+        tmp.path(),
+        "echo 'broken' >&2; exit 2",
+        "echo broken 1>&2\r\nexit /b 2",
+    );
     let result = client.call("run_lua_script", json!({"script":"print(1)"}));
     assert!(result.to_string().contains("broken"));
-    executable(tmp.path(), "if read line; then exit 3; fi; echo done");
+    #[cfg(unix)]
+    {
+        executable(tmp.path(), "if read line; then exit 3; fi; echo done");
+        assert_eq!(
+            client.ok("run_lua_script", json!({"script":"print(1)"})),
+            "done\n"
+        );
+    }
+}
+
+fn cli(args: &[&str], vars: &[(&str, &Path)]) -> (Output, String) {
+    let mut command = Command::new(SERVER);
+    command.args(args).stdin(Stdio::null());
+    for (k, v) in vars {
+        command.env(k, v);
+    }
+    let output = command.output().unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    (output, stdout)
+}
+
+#[test]
+fn command_line_flags() {
+    let (out, stdout) = cli(&["--version"], &[]);
+    assert!(out.status.success());
     assert_eq!(
-        client.ok("run_lua_script", json!({"script":"print(1)"})),
-        "done\n"
+        stdout.trim(),
+        concat!("aseprite-mcp-rust ", env!("CARGO_PKG_VERSION"))
     );
+    let (out, stdout) = cli(&["--help"], &[]);
+    assert!(out.status.success() && stdout.contains("--check"));
+    for args in [&["--bogus"][..], &["--version", "extra"]] {
+        let (out, stdout) = cli(args, &[]);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(stdout.is_empty());
+        assert!(String::from_utf8_lossy(&out.stderr).contains("--help"));
+    }
+}
+
+#[test]
+fn check_reports_aseprite_lua_and_snapshots() {
+    let tmp = tempfile::tempdir().unwrap();
+    let snapshots = tmp.path().join("snapshots");
+    let exe = fake_aseprite(
+        tmp.path(),
+        r#"if [ "$1" = --version ]; then echo 'Aseprite 1.3-test'; else echo 'ASEPRITE_MCP_LUA_API 99'; fi"#,
+        r#"if "%~1"=="--version" (echo Aseprite 1.3-test) else (echo ASEPRITE_MCP_LUA_API 99)"#,
+    );
+    let vars = [
+        ("ASEPRITE_PATH", &*exe),
+        ("ASEPRITE_SNAPSHOT_DIR", &*snapshots),
+    ];
+    let (out, stdout) = cli(&["--check"], &vars);
+    assert!(out.status.success(), "{stdout}");
+    assert!(stdout.contains("(ASEPRITE_PATH)"), "{stdout}");
+    assert!(
+        stdout.contains("ok    Version: Aseprite 1.3-test"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("ok    Lua scripting: API 99"), "{stdout}");
+    assert!(snapshots.is_dir());
+
+    fake_aseprite(
+        tmp.path(),
+        "echo 'Aseprite 1.3-test'",
+        "echo Aseprite 1.3-test",
+    );
+    let (out, stdout) = cli(&["--check"], &vars);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stdout.contains("FAIL  Lua scripting"), "{stdout}");
+
+    let missing = tmp.path().join("missing").join("aseprite");
+    let vars = [
+        ("ASEPRITE_PATH", &*missing),
+        ("ASEPRITE_SNAPSHOT_DIR", &*snapshots),
+    ];
+    let (out, stdout) = cli(&["--check"], &vars);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stdout.contains("does not exist"), "{stdout}");
+    assert!(!stdout.contains("Version"), "{stdout}");
 }
 
 #[cfg(unix)]
