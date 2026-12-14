@@ -165,7 +165,7 @@ function Install-AsepriteMcp([string]$Version, [string]$InstallDir, [bool]$NoMod
         Write-Host "  claude mcp add aseprite -- '$Dest'"
     }
     Write-Host ''
-    Write-Host "Other clients: https://github.com/$Repo#quick-start"
+    Write-Host "Other clients: https://github.com/$Repo/blob/main/docs/clients.md"
     # A failed check is not an installer failure.
     $global:LASTEXITCODE = 0
 }

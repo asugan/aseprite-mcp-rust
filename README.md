@@ -88,10 +88,10 @@ ok    Snapshots: /home/you/.aseprite-mcp/snapshots
 **3. Add it to your MCP client** with the full path the installer printed. Claude Code:
 
 ```sh
-claude mcp add aseprite -- ~/.local/bin/aseprite-mcp-rust
+claude mcp add --scope user aseprite -- ~/.local/bin/aseprite-mcp-rust
 ```
 
-Clients configured with JSON (Claude Desktop, Cursor, Pi and others):
+Clients configured with JSON (Claude Desktop, Cursor, Devin Desktop and others):
 
 ```json
 {
@@ -104,7 +104,9 @@ Clients configured with JSON (Claude Desktop, Cursor, Pi and others):
 }
 ```
 
-JSON files need the full path: `~` is not expanded. `ASEPRITE_PATH` is only needed when `--check` cannot find Aseprite by itself. On Windows, escape backslashes in JSON: `C:\\Users\\you\\.local\\bin\\aseprite-mcp-rust.exe`.
+Most JSON files need the full path: `~` is not expanded. `ASEPRITE_PATH` is only needed when `--check` cannot find Aseprite by itself. On Windows, escape backslashes in JSON: `C:\\Users\\you\\.local\\bin\\aseprite-mcp-rust.exe`.
+
+**[docs/clients.md](docs/clients.md)** has the setup for Claude Code, Claude Desktop, Codex, Cursor, Devin Desktop (formerly Windsurf), Gemini CLI, GitHub Copilot in VS Code and Pi, including how to make each one ask before `run_lua_script` and the preview server tools run.
 
 **4. Ask.** For example:
 
@@ -252,7 +254,7 @@ Snapshots are exact copies of the `.aseprite` file, including layers, tags and p
 
 ## Security
 
-- `run_lua_script` runs any Lua code with Aseprite's permissions, including file access. **Configure your client to ask before it runs.** It is not allowed inside a batch.
+- `run_lua_script` runs any Lua code with Aseprite's permissions, including file access. **[Configure your client](docs/clients.md) to ask before it runs.** It is not allowed inside a batch.
 - `start_preview_server` serves a folder over HTTP on `127.0.0.1` until the session ends. Only serve a folder of exports.
 - Filenames containing `..` are rejected. Every output is written to a temporary file next to its destination and then moved into place, one file at a time. Symlinks are never replaced, and a file that changed during an operation is not overwritten.
 - Tools that create new files (`create_canvas`, reference conversions, variants and others) refuse to replace an existing file unless `overwrite` is `true`. Exports replace their output files.

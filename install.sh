@@ -182,7 +182,7 @@ main() {
     say "  $dest --check"
   fi
   say ""
-  say "Other clients: https://github.com/$REPO#quick-start"
+  say "Other clients: https://github.com/$REPO/blob/main/docs/clients.md"
 }
 
 main "$@"
