@@ -22,10 +22,18 @@ version=$("$bin" --version)
 root=$(pwd)
 
 work=$(mktemp -d)
-server=
 cleanup() {
-  if [ -n "$server" ]; then kill "$server" 2> /dev/null || true; fi
-  rm -rf "$work"
+  # The server writes its own PID: on Windows, $! is a Git Bash process, not python.exe.
+  if [ -f "$work/server.pid" ]; then
+    pid=$(cat "$work/server.pid")
+    if [ $os = windows ]; then taskkill //F //PID "$pid" > /dev/null 2>&1 || true; else kill "$pid" 2> /dev/null || true; fi
+  fi
+  # Windows releases files a moment after the process exits.
+  for _ in 1 2 3 4 5; do
+    rm -rf "$work" 2> /dev/null && return 0
+    sleep 1
+  done
+  echo "warning: could not remove $work" >&2
 }
 trap cleanup EXIT
 
@@ -58,8 +66,15 @@ cmp -s "$work/release/SHA256SUMS" "$work/tampered/SHA256SUMS" && fail "could not
 python=python3
 [ $os = windows ] && python=python
 port=$("$python" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-(cd "$work" && exec "$python" -m http.server "$port" --bind 127.0.0.1 > server.log 2>&1) &
-server=$!
+"$python" - "$port" "$work" "$work/server.pid" > /dev/null 2>&1 <<'EOF' &
+import functools, http.server, os, sys
+port, root, pid_file = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=root)
+server = http.server.ThreadingHTTPServer(('127.0.0.1', port), handler)
+with open(pid_file, 'w') as f:
+    f.write(str(os.getpid()))
+server.serve_forever()
+EOF
 for _ in $(seq 1 50); do
   curl -fsS -o /dev/null "http://127.0.0.1:$port/release/SHA256SUMS" 2> /dev/null && break
   sleep 0.2
