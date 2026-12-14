@@ -237,7 +237,28 @@ cargo test --locked -- --include-ignored
 
 [CI](.github/workflows/ci.yml) runs format, Clippy and tests on Linux, macOS and Windows for every push and pull request, plus a build check on Rust 1.89. Hosted runners have no Aseprite, so CI skips the ignored test.
 
-Measure performance with `cargo build --release --locked && python3 tests/benchmark.py`. Release archives are built with `cargo build --profile dist --locked`: a smaller, stripped binary that takes longer to compile, so use `--release` while developing.
+Measure performance with `cargo build --release --locked && python3 tests/benchmark.py`.
+
+### Releases
+
+The [release workflow](.github/workflows/release.yml) builds these archives with `cargo build --profile dist --locked`, which makes a smaller, stripped binary but compiles slower than `--release`:
+
+| Platform | Archive |
+| --- | --- |
+| Linux x86-64 (static, any distribution) | `aseprite-mcp-rust-x86_64-unknown-linux-musl.tar.gz` |
+| Linux ARM64 (static, any distribution) | `aseprite-mcp-rust-aarch64-unknown-linux-musl.tar.gz` |
+| macOS Apple Silicon | `aseprite-mcp-rust-aarch64-apple-darwin.tar.gz` |
+| macOS Intel | `aseprite-mcp-rust-x86_64-apple-darwin.tar.gz` |
+| Windows x86-64 | `aseprite-mcp-rust-x86_64-pc-windows-msvc.zip` |
+
+Each archive holds the executable, this README, `LICENSE` and `CHANGELOG.md`; `SHA256SUMS` lists their checksums. Before packaging, the workflow runs each binary with `--version` and checks that the Linux and Windows binaries need no extra system libraries. The Intel macOS binary is run only if the macOS runner has Rosetta 2.
+
+To publish a release:
+
+1. Set `version` in `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and date the version's heading in [CHANGELOG.md](CHANGELOG.md): `## [0.2.0] - 2027-01-31`.
+2. Commit, push to `main` and wait for CI.
+3. Optionally, run the Release workflow by hand from the Actions tab. It builds every archive without publishing and uploads them as the `release-preview` artifact.
+4. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. The workflow checks that the tag matches `Cargo.toml` and the changelog, builds all archives and publishes the release with the changelog section as its notes.
 
 ### Code map
 
