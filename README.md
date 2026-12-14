@@ -303,7 +303,7 @@ To publish a release:
 1. Set `version` in `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and date the version's heading in [CHANGELOG.md](CHANGELOG.md): `## [0.2.0] - 2027-01-31`.
 2. Commit, push to `main` and wait for CI.
 3. Optionally, run the Release workflow by hand from the Actions tab. It builds every archive without publishing and uploads them as the `release-preview` artifact.
-4. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. The workflow checks that the tag matches `Cargo.toml` and the changelog, builds all archives and publishes the release with the changelog section as its notes.
+4. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. The workflow checks that the tag matches `Cargo.toml` and the changelog, builds all archives and publishes the release with the changelog section as its notes. Relative links in that section are rewritten to point at the tagged files.
 
 ### Code map
 
