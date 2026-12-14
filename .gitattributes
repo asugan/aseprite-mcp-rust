@@ -1,0 +1,7 @@
+# Keep LF line endings on every platform, so Windows builds embed the same text
+# and every release archive carries the same files.
+* text=auto eol=lf
+
+*.aseprite binary
+*.gif binary
+*.png binary

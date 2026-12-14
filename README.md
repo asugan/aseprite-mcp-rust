@@ -62,16 +62,21 @@ Open the `.aseprite` files in Aseprite to look at every layer and frame.
 
 **1. Install [Aseprite](https://www.aseprite.org/).** It is a paid app (also on Steam) and can be compiled from its source code. It is not included here.
 
-**2. Build** (Rust 1.89 or newer):
+**2. Install the server.** On macOS and Linux:
 
 ```sh
-git clone https://github.com/asugan/aseprite-mcp-rust.git
-cd aseprite-mcp-rust
-cargo build --release --locked
-./target/release/aseprite-mcp-rust --check
+curl -fsSL https://github.com/asugan/aseprite-mcp-rust/releases/latest/download/install.sh | sh
 ```
 
-`--check` finds Aseprite, runs a Lua test script and checks that snapshots can be saved:
+On Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/asugan/aseprite-mcp-rust/releases/latest/download/install.ps1 | iex"
+```
+
+The script downloads the executable for your system, verifies its SHA-256 checksum and installs it to `~/.local/bin` (`%USERPROFILE%\.local\bin` on Windows). [Installation](#installation) covers options, manual downloads and building from source.
+
+The installer then runs `aseprite-mcp-rust --check`, which finds Aseprite, runs a Lua test script and checks that snapshots can be saved:
 
 ```text
 ok    Aseprite: /home/you/.local/bin/aseprite (PATH)
@@ -80,12 +85,10 @@ ok    Lua scripting: API 40
 ok    Snapshots: /home/you/.aseprite-mcp/snapshots
 ```
 
-**3. Add it to your MCP client.**
-
-Claude Code:
+**3. Add it to your MCP client** with the full path the installer printed. Claude Code:
 
 ```sh
-claude mcp add aseprite -- /path/to/aseprite-mcp-rust/target/release/aseprite-mcp-rust
+claude mcp add aseprite -- ~/.local/bin/aseprite-mcp-rust
 ```
 
 Clients configured with JSON (Claude Desktop, Cursor, Pi and others):
@@ -94,14 +97,14 @@ Clients configured with JSON (Claude Desktop, Cursor, Pi and others):
 {
   "mcpServers": {
     "aseprite": {
-      "command": "/path/to/aseprite-mcp-rust/target/release/aseprite-mcp-rust",
+      "command": "/home/you/.local/bin/aseprite-mcp-rust",
       "env": { "ASEPRITE_PATH": "/path/to/aseprite" }
     }
   }
 }
 ```
 
-`ASEPRITE_PATH` is only needed when `--check` cannot find Aseprite by itself. On Windows, escape backslashes in JSON (`C:\\Program Files\\Aseprite\\Aseprite.exe`).
+JSON files need the full path: `~` is not expanded. `ASEPRITE_PATH` is only needed when `--check` cannot find Aseprite by itself. On Windows, escape backslashes in JSON: `C:\\Users\\you\\.local\\bin\\aseprite-mcp-rust.exe`.
 
 **4. Ask.** For example:
 
@@ -118,9 +121,59 @@ Clients configured with JSON (Claude Desktop, Cursor, Pi and others):
 ## Requirements
 
 - **Aseprite** with Lua scripting, which official builds include. Version 1.3 or newer is recommended; the tilemap tools need it.
-- Rust 1.89 or newer to build.
+- Prebuilt executables for Linux (x86-64, ARM64), macOS (Apple Silicon, Intel) and Windows (x86-64). Building from source needs Rust 1.89 or newer.
 
 Developed and tested on Linux x86-64 with an Aseprite development build compiled from source. CI builds and tests on Linux, macOS and Windows, but without Aseprite, so real use on macOS and Windows is not tested yet.
+
+## Installation
+
+### Install script
+
+The commands in [Quick start](#quick-start) install the latest release. Run them again to update. Options:
+
+| `install.sh` | `install.ps1` | Environment variable | Default |
+| --- | --- | --- | --- |
+| `--version v0.1.0` | `-Version v0.1.0` | `ASEPRITE_MCP_VERSION` | latest release |
+| `--install-dir DIR` | `-InstallDir DIR` | `ASEPRITE_MCP_INSTALL_DIR` | `~/.local/bin` |
+| | `-NoModifyPath` | `ASEPRITE_MCP_NO_MODIFY_PATH=1` | add to user `PATH` |
+
+Pass flags through the pipe with `sh -s --`, for example `curl -fsSL .../install.sh | sh -s -- --version v0.1.0`. With `irm | iex`, use the environment variables.
+
+`install.sh` never uses `sudo` or edits shell profiles; if the folder is not on your `PATH`, it prints the line to add. `install.ps1` adds the folder to your user `PATH`. MCP clients need the full path either way.
+
+### Manual download
+
+Download the archive for your system from [Releases](https://github.com/asugan/aseprite-mcp-rust/releases) and put the executable anywhere:
+
+| System | Archive |
+| --- | --- |
+| Linux x86-64 (static, any distribution) | `aseprite-mcp-rust-x86_64-unknown-linux-musl.tar.gz` |
+| Linux ARM64 (static, any distribution) | `aseprite-mcp-rust-aarch64-unknown-linux-musl.tar.gz` |
+| macOS Apple Silicon | `aseprite-mcp-rust-aarch64-apple-darwin.tar.gz` |
+| macOS Intel | `aseprite-mcp-rust-x86_64-apple-darwin.tar.gz` |
+| Windows x86-64 | `aseprite-mcp-rust-x86_64-pc-windows-msvc.zip` |
+
+Check the download against `SHA256SUMS` from the same release:
+
+```sh
+grep aseprite-mcp-rust-aarch64-apple-darwin.tar.gz SHA256SUMS | shasum -a 256 -c
+```
+
+On Windows, compare the `SHA256SUMS` line with `Get-FileHash aseprite-mcp-rust-x86_64-pc-windows-msvc.zip`.
+
+The executables are not code-signed. macOS blocks files downloaded with a browser until you run `xattr -d com.apple.quarantine aseprite-mcp-rust`; Windows may ask you to unblock the `.exe` in its file properties. The install scripts download with `curl` and PowerShell, which do not mark files this way.
+
+### From source
+
+```sh
+cargo install --git https://github.com/asugan/aseprite-mcp-rust --locked
+```
+
+This installs the latest `main` to `~/.cargo/bin`; add `--tag v0.1.0` for a release. To work on the code, clone the repository and run `cargo build --release --locked`; the executable is `target/release/aseprite-mcp-rust`.
+
+### Uninstall
+
+Delete the executable. On Windows, also remove its folder from your user `PATH` (Settings → System → About → Advanced system settings → Environment Variables). Snapshots and fonts live in `~/.aseprite-mcp`.
 
 ## Configuration
 
@@ -241,17 +294,7 @@ Measure performance with `cargo build --release --locked && python3 tests/benchm
 
 ### Releases
 
-The [release workflow](.github/workflows/release.yml) builds these archives with `cargo build --profile dist --locked`, which makes a smaller, stripped binary but compiles slower than `--release`:
-
-| Platform | Archive |
-| --- | --- |
-| Linux x86-64 (static, any distribution) | `aseprite-mcp-rust-x86_64-unknown-linux-musl.tar.gz` |
-| Linux ARM64 (static, any distribution) | `aseprite-mcp-rust-aarch64-unknown-linux-musl.tar.gz` |
-| macOS Apple Silicon | `aseprite-mcp-rust-aarch64-apple-darwin.tar.gz` |
-| macOS Intel | `aseprite-mcp-rust-x86_64-apple-darwin.tar.gz` |
-| Windows x86-64 | `aseprite-mcp-rust-x86_64-pc-windows-msvc.zip` |
-
-Each archive holds the executable, this README, `LICENSE` and `CHANGELOG.md`; `SHA256SUMS` lists their checksums. Before packaging, the workflow runs each binary with `--version` and checks that the Linux and Windows binaries need no extra system libraries. The Intel macOS binary is run only if the macOS runner has Rosetta 2.
+The [release workflow](.github/workflows/release.yml) builds the [archives](#manual-download) with `cargo build --profile dist --locked`, which makes a smaller, stripped binary but compiles slower than `--release`. Each archive holds the executable, this README, `LICENSE` and `CHANGELOG.md`. The release also carries `install.sh`, `install.ps1` and `SHA256SUMS`. CI runs both install scripts against a local copy of a release on every push. Before packaging, the workflow runs each binary with `--version` and checks that the Linux and Windows binaries need no extra system libraries. The Intel macOS binary is run only if the macOS runner has Rosetta 2.
 
 To publish a release:
 

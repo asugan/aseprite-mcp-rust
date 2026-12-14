@@ -14,6 +14,7 @@ First release.
 - Animation review: loop continuity, foot sliding, stray pixels, detached parts, palette drift, contact sheets, onion skins and shared style profiles.
 - `--check`, `--version` and `--help`. Aseprite is found through `ASEPRITE_PATH`, `PATH` or common install locations on macOS, Windows and Linux.
 - Prebuilt binaries for Linux (x86-64 and ARM64, static), macOS (Apple Silicon and Intel) and Windows (x86-64), with SHA-256 checksums.
+- `install.sh` (macOS, Linux) and `install.ps1` (Windows): download the right archive, verify its checksum, install to `~/.local/bin` and run `--check`.
 
 ### Known limitations
 

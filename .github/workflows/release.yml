@@ -111,12 +111,13 @@ jobs:
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          ls -l dist
-          count=$(find dist -type f | wc -l)
+          count=$(find dist -type f \( -name '*.tar.gz' -o -name '*.zip' \) | wc -l)
           if [ "$count" -ne 5 ]; then
             echo "::error::Expected 5 archives, found $count"
             exit 1
           fi
+          cp install.sh install.ps1 dist/
+          ls -l dist
           (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
           bash .github/scripts/release-notes.sh "$VERSION" > notes.md
           { echo '```text'; cat dist/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

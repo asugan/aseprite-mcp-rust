@@ -39,6 +39,10 @@ jobs:
       # the rest use a stand-in script for Aseprite.
       - name: Test
         run: cargo test --locked
+      # Runs install.sh or install.ps1 against a local copy of a release built from target/debug.
+      - name: Installers
+        shell: bash
+        run: bash .github/scripts/test-install.sh
 
   msrv:
     name: minimum Rust version
